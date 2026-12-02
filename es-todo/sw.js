@@ -1,7 +1,49 @@
-const CACHE = "op-todo-shell-2026-12-02T16:33:33.349Z";
-const FILES = ["index.html","icon-192.png","icon-512.png","assets/InterVariable-DiVDrmQJ.woff2","assets/OFL-Cftuve_q.txt","assets/index-DagxyZf0.css","assets/App-CGsNtihO.css","assets/index-lm9XYn0g.js","assets/EmailAction-D_8PgJsD.js","assets/App-CuMS0QN2.js","assets/VpsAuthGate-BNboJp7x.js","assets/client-C3VyT97x.js","assets/sentry-8SPzrUqD.js","assets/browser-DUAZaM0B.js","assets/index-DemyF1LZ.js","assets/AdminPanel-BgqDxQIG.js","assets/BackendSettings-D74aYYFW.js","assets/CompletePanel-CqJ35kg8.js","assets/NotesPanel-pJLMIA4k.js","assets/NotesWorkspace-DnaU1mbo.js","assets/SortableNoteItem-B05oFWWm.js","assets/DoneWorkspace-JnOeGWvp.js","assets/ReactivateRecurringDialog-y3B0hkC7.js","assets/DeleteAccount-bnaiVBtd.js","assets/ProjectsPanel-B9Dy4PYf.js","assets/SummariesPanel-B0w4XwPk.js","assets/BetterInsightsPanel-_cXP0l70.js","assets/SummaryFilterBar-BuNMYweN.js","assets/WorkspaceTools-4BVylsKR.js","assets/FilesPage-D62Oz-J1.js","assets/web-gGYfVXQp.js","assets/web-CsGtZk92.js","assets/index-Bwpj8NGX.js","assets/index-rGu9Xk-_.js","assets/web-hRTIaI7K.js","assets/web-vRwxxNTo.js","assets/web-CaYM63pA.js"];
+const CACHE = "op-todo-shell-2026-12-02T17:45:56.742Z";
+const FILES = ["index.html","icon-192.png","icon-512.png","assets/InterVariable-DiVDrmQJ.woff2","assets/OFL-Cftuve_q.txt","assets/index-DagxyZf0.css","assets/App-CGsNtihO.css","assets/index-E8lygfNj.js","assets/EmailAction-CBzkyqMv.js","assets/App-foi3ifyM.js","assets/VpsAuthGate-T_ZR2IVA.js","assets/client-D9mZF6dv.js","assets/sentry-BgdiC13A.js","assets/browser-2zMM5_sz.js","assets/index-CAiTsPyP.js","assets/AdminPanel-Cch8joNb.js","assets/BackendSettings-B-xGJcQo.js","assets/CompletePanel-CEJtuDdZ.js","assets/NotesPanel-DF05QQnO.js","assets/NotesWorkspace-9_eajAlu.js","assets/SortableNoteItem-CIP2KI_4.js","assets/DoneWorkspace-DaZo8eN9.js","assets/ReactivateRecurringDialog-CCed5-YB.js","assets/DeleteAccount--eCvh-ot.js","assets/ProjectsPanel-BUb5qIiY.js","assets/SummariesPanel-DHMLV1qL.js","assets/BetterInsightsPanel-BGW09oIE.js","assets/SummaryFilterBar-TVfE49sm.js","assets/WorkspaceTools-maBI5Oq0.js","assets/FilesPage-CWTFDltP.js","assets/web-kNhvggVA.js","assets/web-DvY9_Pxr.js","assets/index-BOdW9u3_.js","assets/index-CokO49q6.js","assets/web-sKpp3X40.js","assets/web-psJlWue9.js","assets/web-B9Ginfzl.js"];
 const ROOT = new URL('./', self.location.href);
 const SHELL = new URL('index.html', ROOT).href;
+function pushSetting(key, value) {
+  return new Promise((resolve,reject)=>{
+    const request=indexedDB.open('op-todo-push',1);
+    request.onupgradeneeded=()=>request.result.createObjectStore('settings');
+    request.onerror=()=>reject(Error('Push settings unavailable'));
+    request.onsuccess=()=>{
+      const db=request.result,tx=db.transaction('settings',value===undefined?'readonly':'readwrite'),store=tx.objectStore('settings');
+      const result=value===undefined?store.get(key):value===null?store.delete(key):store.put(value,key);
+      tx.oncomplete=()=>{db.close();resolve(result.result??null);};tx.onerror=()=>{db.close();reject(Error('Push settings unavailable'));};
+    };
+  });
+}
+async function pushBinding(value) {
+  if(value !== undefined && value !== await pushSetting('subscription')) await pushSetting('lastDisplayed', null);
+  return pushSetting('subscription', value);
+}
+self.addEventListener('message',event=>{
+  if(event.data?.kind!=='op-todo:push-binding')return;
+  const id=event.data.id;
+  if(id!==null&&!/^[a-f0-9]{64}$/.test(id??''))return;
+  event.waitUntil((async()=>{await pushBinding(id);const receipt=await pushSetting('lastDisplayed');event.ports[0]?.postMessage({ok:true,lastReceivedAt:receipt?.id===id?receipt.at:null});})().catch(()=>event.ports[0]?.postMessage({ok:false})));
+});
+self.addEventListener('push',event=>{
+  event.waitUntil((async()=>{
+    let data;try{data=event.data?.json();}catch{return;}
+    if(data?.kind!=='task'||!/^[-\w]{1,128}$/.test(data.taskId??'')||!Number.isFinite(data.expiresAt)||data.expiresAt<=Date.now()
+      ||data.subscriptionId!==await pushBinding())return;
+    await self.registration.showNotification('Task reminder',{body:'A task reminder is due. Open OP To-Do to review it.',tag:`task-reminder-${data.taskId}`,icon:new URL('icon-192.png',ROOT).href,data:{taskId:data.taskId,subscriptionId:data.subscriptionId}});
+    if(data.subscriptionId===await pushBinding())await pushSetting('lastDisplayed',{id:data.subscriptionId,at:Date.now()});
+  })());
+});
+self.addEventListener('notificationclick',event=>{
+  event.notification.close();
+  event.waitUntil((async()=>{
+    const data=event.notification.data;
+    if(!data||data.subscriptionId!==await pushBinding()||!/^[-\w]{1,128}$/.test(data.taskId??''))return;
+    const tabs=await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const tab=tabs.find(tab=>{const url=new URL(tab.url);return url.origin===ROOT.origin&&url.pathname.startsWith(ROOT.pathname);});
+    if(tab){await tab.focus();tab.postMessage({kind:'op-todo:push-task',taskId:data.taskId});}
+    else {const url=new URL(ROOT);url.searchParams.set('pushTask',data.taskId);url.hash='tasks';await self.clients.openWindow(url.href);}
+  })());
+});
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(FILES.map(file => new URL(file, ROOT).href))));
   // Wait for existing tabs to close; never force-reload an editor or pending outbox.
