@@ -10,11 +10,12 @@
   let usersPage = 1, usagePage = 1, timelineLimit = 20, oldestFirst = false, editingSettings = false, accountDirty = false;
   const status = (message = '', error = false) => { $('status').textContent = message; $('status').classList.toggle('error',error); };
   const node = (tag, text, className) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = String(text ?? '—'); if (className) el.className = className; return el; };
-  const date = value => {
+  const date = (value, includeTime = true) => {
+    if (!includeTime && /^\d{4}-\d{2}-\d{2}$/.test(String(value))) return value.split('-').reverse().join('/');
     const d = new Date(typeof value === 'number' || /^\d{12,}$/.test(String(value)) ? Number(value) : value);
-    return value && !Number.isNaN(d.getTime())
-      ? `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString()}`
-      : '—';
+    if (!value || Number.isNaN(d.getTime())) return '—';
+    const formatted = d.toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' });
+    return includeTime ? `${formatted}, ${d.toLocaleTimeString()}` : formatted;
   };
   function link(text, href) { const el = node('a',text); el.href = href; return el; }
   function accountLink(id, deviceId, contactId) { return id ? link(deviceId || id,M.accountURL(id,contactId)) : node('span',deviceId ? deviceId+' · No linked account' : 'No linked account','muted'); }
@@ -51,9 +52,9 @@
       if (key === 'unread') card.appendChild(link('Open contact messages','#support')); $('stats').appendChild(card);
     }
     $('unreadBadge').textContent = stats.unread;
-    chart('usersChart',M.series(state.users,user=>M.day(user.createdAt)),'Users created per day');
+    chart('usersChart',M.series(state.users,user=>M.day(user.createdAt)).map(([day,value])=>[date(day,false),value]),'Users created per day');
     chart('typeChart',M.series(state.usage.filter(entry=>entry.delta<0),entry=>entry.type || 'other',entry=>-entry.delta),'Tokens spent by type');
-    chart('dailyChart',M.series(state.usage.filter(entry=>entry.delta<0),entry=>M.day(entry.createdAt),entry=>-entry.delta),'Tokens spent per day');
+    chart('dailyChart',M.series(state.usage.filter(entry=>entry.delta<0),entry=>M.day(entry.createdAt),entry=>-entry.delta).map(([day,value])=>[date(day,false),value]),'Tokens spent per day');
   }
   function renderUsers() {
     const filtered = M.userGroups(state.users, $('search').value);
@@ -140,7 +141,7 @@
   function renderAccount(updateForm = true) {
     const data = accountData, account = data.account; $('accountDetails').replaceChildren(); $('accountNotice').textContent='';
     const days = account.createdAt ? Math.max(0,Math.floor((Date.now()-new Date(account.createdAt).getTime())/86400000)) : null;
-    for (const [label,value] of [['Account ID',account.id],['Account email',account.email],['Primary device',account.deviceId],['Linked devices',data.devices.join(', ') || '—'],['Current balance',account.balance],['Message count',account.messageSendCount || 0],['Created',date(account.createdAt)],['Updated',date(account.updatedAt)],['Days since created',days],['Daily wisdom allowance date',account.freeWisdomDate]]) {
+    for (const [label,value] of [['Account ID',account.id],['Account email',account.email],['Primary device',account.deviceId],['Linked devices',data.devices.join(', ') || '—'],['Current balance',account.balance],['Message count',account.messageSendCount || 0],['Created',date(account.createdAt)],['Updated',date(account.updatedAt)],['Days since created',days],['Daily wisdom allowance date',date(account.freeWisdomDate,false)]]) {
       const dl=node('dl'); dl.append(node('dt',label),node('dd',value)); $('accountDetails').appendChild(dl);
     }
     if (updateForm) { $('accountBalance').value=account.balance; $('accountMessageCount').value=account.messageSendCount || 0; $('accountReason').value=''; accountDirty=false; }
