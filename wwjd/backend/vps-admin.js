@@ -10,7 +10,12 @@
   let usersPage = 1, usagePage = 1, timelineLimit = 20, oldestFirst = false, editingSettings = false, accountDirty = false;
   const status = (message = '', error = false) => { $('status').textContent = message; $('status').classList.toggle('error',error); };
   const node = (tag, text, className) => { const el = document.createElement(tag); if (text !== undefined) el.textContent = String(text ?? '—'); if (className) el.className = className; return el; };
-  const date = value => { const d = new Date(typeof value === 'number' || /^\d{12,}$/.test(String(value)) ? Number(value) : value); return value && !Number.isNaN(d.getTime()) ? d.toLocaleString() : '—'; };
+  const date = value => {
+    const d = new Date(typeof value === 'number' || /^\d{12,}$/.test(String(value)) ? Number(value) : value);
+    return value && !Number.isNaN(d.getTime())
+      ? `${d.toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })}, ${d.toLocaleTimeString()}`
+      : '—';
+  };
   function link(text, href) { const el = node('a',text); el.href = href; return el; }
   function accountLink(id, deviceId, contactId) { return id ? link(deviceId || id,M.accountURL(id,contactId)) : node('span',deviceId ? deviceId+' · No linked account' : 'No linked account','muted'); }
   function cellRow(parent, values) { const tr = node('tr'); for (const value of values) { const td = node('td'); if (value instanceof Node) td.appendChild(value); else td.textContent = String(value ?? '—'); tr.appendChild(td); } parent.appendChild(tr); }
