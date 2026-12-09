@@ -9,6 +9,7 @@
         const dark = preference === 'dark' || (preference !== 'light' && typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: dark)').matches);
         document.documentElement.dataset.theme = dark ? 'dark' : 'light';
         document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        try { if (sessionStorage.getItem('op-todo:pull-refresh') === 'pending') document.documentElement.dataset.pullRefresh = 'pending'; } catch {}
       })();
     </script>
     <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
@@ -30,10 +31,13 @@
       @media(prefers-reduced-motion:reduce){.startup-spinner{animation:none}}
       body{margin:0}
     </style>
-    <script type="module" crossorigin src="/es-todo/assets/index-CXl2wEH9.js"></script>
-    <link rel="stylesheet" crossorigin href="/es-todo/assets/index-Cv-BR5Ku.css">
+    <script type="module" crossorigin src="/es-todo/assets/index-BRr_6HEX.js"></script>
+    <link rel="stylesheet" crossorigin href="/es-todo/assets/index-QtQx0NW1.css">
   <link rel="manifest" href="./manifest.webmanifest" /><meta name="theme-color" content="#101216" /></head>
   <body>
+    <div id="pull-refresh-bootstrap" class="pull-to-refresh is-visible is-refreshing" style="--pull:68px;--pull-progress:1" role="status" aria-label="Refreshing">
+      <div class="pull-to-refresh-spinner is-ready" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 2.4-5.7M4 4v4.5h4.5"/></svg></div>
+    </div>
     <div id="root"><main class="startup-screen" role="status" aria-live="polite"><img src="./icon-192.png" width="64" height="64" alt=""><strong>OverPowered To-Do App</strong><span class="startup-spinner" aria-hidden="true"></span><p>Opening your workspace…</p><noscript>Enable JavaScript to open the app.</noscript></main></div>
   </body>
 </html>
