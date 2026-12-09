@@ -35,15 +35,17 @@
   }
   function chart(id, series, label) {
     const container = $(id); container.replaceChildren(); if (!series.length) { container.appendChild(node('p','No data yet.','empty')); return; }
-    const ns = 'http://www.w3.org/2000/svg', width = Math.max(320,series.length*65), height = 220, max = Math.max(1,...series.map(item=>item[1]));
-    const svg = document.createElementNS(ns,'svg'); svg.setAttribute('viewBox',`0 0 ${width} ${height}`); svg.style.width = width+'px'; svg.setAttribute('role','img'); svg.setAttribute('aria-label',label);
-    series.forEach(([name,value],index) => {
-      const w = width/series.length, x = index*w+12, barHeight = value/max*140;
-      const rect = document.createElementNS(ns,'rect'); for (const [key,val] of Object.entries({x,y:165-barHeight,width:Math.max(8,w-24),height:barHeight,rx:3,class:'bar'})) rect.setAttribute(key,String(val));
-      const title = document.createElementNS(ns,'title'); title.textContent = `${name}: ${value}`; rect.appendChild(title); svg.appendChild(rect);
-      for (const [text,y] of [[value,155-barHeight],[name,185]]) { const item = document.createElementNS(ns,'text'); item.textContent = String(text); item.setAttribute('x',x); item.setAttribute('y',y); item.setAttribute('class','chart-label'); if (y === 185 && String(name).length > 10) item.setAttribute('transform',`rotate(20 ${x} ${y})`); svg.appendChild(item); }
-    });
-    container.appendChild(svg); const description = node('details'), summary = node('summary','View chart data'); description.appendChild(summary); const list = node('ul'); series.forEach(([name,value])=>list.appendChild(node('li',`${name}: ${value}`))); description.appendChild(list); container.appendChild(description);
+    const max = Math.max(1,...series.map(item=>item[1]));
+    const plot = node('div',undefined,'chart-plot'); plot.setAttribute('role','list'); plot.setAttribute('aria-label',label);
+    for (const [name,value] of series) {
+      const row = node('div',undefined,'chart-row'); row.setAttribute('role','listitem');
+      const displayName = id === 'typeChart' ? String(name).replace(/_/g,' ').replace(/\b\w/g,char=>char.toUpperCase()) : name;
+      row.append(node('span',displayName),node('strong',Number(value).toLocaleString()));
+      const track = node('div',undefined,'chart-track'), bar = node('div',undefined,'chart-bar');
+      track.setAttribute('aria-hidden','true'); bar.style.width = Math.max(0,value/max*100)+'%'; track.appendChild(bar); row.appendChild(track); plot.appendChild(row);
+    }
+    container.appendChild(plot);
+     const description = node('details'), summary = node('summary','View chart data'); description.appendChild(summary); const list = node('ul'); series.forEach(([name,value])=>list.appendChild(node('li',`${name}: ${value}`))); description.appendChild(list); container.appendChild(description);
   }
   function renderOverview() {
     const stats = M.summary(state); $('stats').replaceChildren();
@@ -172,7 +174,7 @@
   async function refresh() {
     const generation=epoch, data=await api('/admin'); if(generation!==epoch) return;
     state=data; renderOverview(); renderUsers(); renderUsage(); renderContactList(); renderContactHeader();
-    if(!editingSettings) { $('loginFree').checked=state.settings.loginFree; for(const key of ['freeTokens','messagesPerToken','wisdomTokensPerRefresh','callTokensPerMinute']) $(key).value=state.settings[key]; }
+    if(!editingSettings) { $('loginFree').checked=state.settings.loginFree; for(const key of ['freeTokens','messagesPerToken','chatMessagesPerToken','wisdomTokensPerRefresh','callTokensPerMinute']) $(key).value=state.settings[key]??(key==='chatMessagesPerToken'?3:0); }
     $('catalog').replaceChildren(); for(const pack of state.catalog) {
       const button=node('button',`${pack.title} · ${pack.tokens+(pack.bonusTokens||0)} tokens · ${pack.priceLabel}`,'secondary');
       button.onclick=()=>{for(const [id,key] of Object.entries({packId:'id',packTitle:'title',packProduct:'productId',packPrice:'priceLabel',packTokens:'tokens',packBonus:'bonusTokens'})) $(id).value=pack[key]??'';}; $('catalog').appendChild(button);
@@ -181,8 +183,8 @@
     if(activePage==='account'&&accountData&&!accountDirty) await loadAccount('/admin/accounts/'+encodeURIComponent(accountData.account.id));
     $('lastUpdated').textContent='Updated '+new Date().toLocaleTimeString();
   }
-  for(const [key,title] of Object.entries({freeTokens:'New guest tokens',messagesPerToken:'Messages per token',wisdomTokensPerRefresh:'Daily wisdom refresh cost',callTokensPerMinute:'Voice tokens per minute'})) {
-    const label=node('label',title),input=node('input');input.type='number';input.id=key;input.min=key==='messagesPerToken'?'1':'0';input.max='1000';input.required=true;label.appendChild(input);$('tokenSettings').appendChild(label);
+  for(const [key,title] of Object.entries({freeTokens:'New guest tokens',messagesPerToken:'Messages per token',chatMessagesPerToken:'Chat messages per token',wisdomTokensPerRefresh:'Daily wisdom refresh cost',callTokensPerMinute:'Voice tokens per minute'})) {
+    const label=node('label',title),input=node('input');input.type='number';input.id=key;input.min=['messagesPerToken','chatMessagesPerToken'].includes(key)?'1':'0';input.max='1000';input.required=true;label.appendChild(input);$('tokenSettings').appendChild(label); if(key==='chatMessagesPerToken') label.appendChild(node('small','Chats only. Kingdom uses Messages per token.'));
   }
   window.addEventListener('hashchange',()=>route().catch(e=>status(e.message,true)));
   $('loginForm').onsubmit=async event=>{event.preventDefault();try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);$('password').value='';}catch(e){status(e.message,true);}};
@@ -198,11 +200,77 @@
     try{await api('/admin/accounts/'+encodeURIComponent(id),'PUT',{balance:Number($('accountBalance').value),messageSendCount:Number($('accountMessageCount').value),reason:$('accountReason').value,expectedBalance:accountData.account.balance,expectedMessageSendCount:accountData.account.messageSendCount||0});if(generation!==routeEpoch)return;accountDirty=false;await loadAccount('/admin/accounts/'+encodeURIComponent(id));await refresh();status('Account updated. The change is recorded in its usage timeline.');}catch(e){status(e.message,true);}finally{controls.forEach(control=>{control.disabled=false;});}
   };
   $('settingsForm').oninput=()=>{editingSettings=true;};
-  $('settingsForm').onsubmit=async event=>{event.preventDefault();const body={loginFree:$('loginFree').checked};for(const key of ['freeTokens','messagesPerToken','wisdomTokensPerRefresh','callTokensPerMinute'])body[key]=Number($(key).value);try{await api('/admin/settings','PUT',body);editingSettings=false;await refresh();status('Settings saved.');}catch(e){status(e.message,true);}};
+  $('settingsForm').onsubmit=async event=>{event.preventDefault();const body={loginFree:$('loginFree').checked};for(const key of ['freeTokens','messagesPerToken','chatMessagesPerToken','wisdomTokensPerRefresh','callTokensPerMinute'])body[key]=Number($(key).value);try{await api('/admin/settings','PUT',body);editingSettings=false;await refresh();status('Settings saved.');}catch(e){status(e.message,true);}};
+  $('loadModels').onclick = async () => {
+    const button = $('loadModels'), generation = epoch;
+    button.disabled = true;
+    try {
+      const { features, selected, available } = await api('/admin/ai-models');
+      if (generation !== epoch) return;
+      $('modelSettings').replaceChildren();
+      for (const [feature, title] of Object.entries(features)) {
+        const form = node('form'), label = node('label', title), select = node('select');
+        const save = node('button', 'Save model');
+        for (const model of new Set([selected[feature], ...available])) {
+          const option = node('option', available.includes(model) ? model : model + ' (unavailable)');
+          option.value = model;
+          option.disabled = !available.includes(model);
+          select.appendChild(option);
+        }
+        select.value = selected[feature];
+        save.disabled = !available.includes(select.value);
+        select.onchange = () => { save.disabled = !available.includes(select.value); };
+        form.onsubmit = async event => {
+          event.preventDefault();
+          save.disabled = select.disabled = true;
+          try { await api('/admin/ai-models', 'PUT', { feature, model: select.value }); status(title + ' model saved.'); }
+          catch (error) { status(error.message, true); }
+          finally { save.disabled = select.disabled = false; }
+        };
+        label.appendChild(select);
+        form.append(label, save);
+        $('modelSettings').appendChild(form);
+      }
+    } catch (error) { status(error.message, true); }
+    finally { button.disabled = false; }
+  };
+  function renderKingdomDays(days) {
+    const select = $('kingdomDay'), selected = select.value;
+    select.replaceChildren();
+    for (const day of days) {
+      const option = node('option', `Day ${day.day} · ${day.reference} · ${day.ready ? 'Cached' : 'Awaiting first load'}`);
+      option.value = day.day;
+      select.appendChild(option);
+    }
+    if (selected) select.value = selected;
+    $('kingdomForm').hidden = !days.length;
+  }
+  $('loadKingdom').onclick = async () => {
+    const generation = epoch;
+    try {
+      const { days } = await api('/admin/kingdom');
+      if (generation === epoch) renderKingdomDays(days);
+    } catch (error) { status(error.message, true); }
+  };
+  $('kingdomForm').onsubmit = async event => {
+    event.preventDefault();
+    const button = $('reloadKingdom'), select = $('kingdomDay'), day = Number(select.value), generation = epoch;
+    button.disabled = select.disabled = true;
+    status(`Generating Day ${day}…`);
+    try {
+      const { days } = await api('/admin/kingdom', 'POST', { day });
+      if (generation === epoch) {
+        renderKingdomDays(days);
+        status(`Day ${day} reflection saved.`);
+      }
+    } catch (error) { status(error.message, true); }
+    finally { button.disabled = select.disabled = false; }
+  };
   $('packForm').onsubmit=async event=>{event.preventDefault();try{await api('/admin/catalog','PUT',{id:$('packId').value,title:$('packTitle').value,productId:$('packProduct').value,priceLabel:$('packPrice').value,tokens:Number($('packTokens').value),bonusTokens:Number($('packBonus').value)});await refresh();status('Token pack saved.');}catch(e){status(e.message,true);}};
   $('reply').oninput=()=>{if(selectedContact)drafts.set(selectedContact,$('reply').value);};
   $('replyForm').onsubmit=async event=>{event.preventDefault();if(!selectedContact)return;const id=selectedContact,text=$('reply').value;$('sendReply').disabled=true;try{await api('/admin/contacts/'+encodeURIComponent(id)+'/messages','POST',{text});if(drafts.get(id)===text)drafts.delete(id);if(selectedContact===id&&$('reply').value===text)$('reply').value='';await refresh();status('Reply sent.');}catch(e){status(e.message,true);}finally{$('sendReply').disabled=false;}};
   auth.onAuthStateChanged(async user=>{
+    $('modelSettings').replaceChildren(); $('kingdomDay').replaceChildren(); $('kingdomForm').hidden = true;
     const generation=++epoch;routeEpoch++;clearInterval(timer);state=null;accountData=null;selectedContact='';accountDirty=false;editingSettings=false;drafts.clear();usersPage=1;usagePage=1;
     for(const id of ['search','usageSearch','contactSearch','timelineSearch'])$(id).value='';$('unreadOnly').checked=false;
     for(const id of ['userRows','usageRows','logRows','contactList','contactHeader','conversation','accountDetails','accountContacts','timeline','purchaseRows','stats','usersChart','typeChart','dailyChart'])$(id).replaceChildren();
