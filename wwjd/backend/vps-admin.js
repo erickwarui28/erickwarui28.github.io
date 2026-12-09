@@ -54,9 +54,9 @@
       if (key === 'unread') card.appendChild(link('Open contact messages','#support')); $('stats').appendChild(card);
     }
     $('unreadBadge').textContent = stats.unread;
-    chart('usersChart',M.series(state.users,user=>M.day(user.createdAt)).map(([day,value])=>[date(day,false),value]),'Users created per day');
+    chart('usersChart',M.series(state.users,user=>M.day(user.createdAt)).reverse().map(([day,value])=>[date(day,false),value]),'Users created per day');
     chart('typeChart',M.series(state.usage.filter(entry=>entry.delta<0),entry=>entry.type || 'other',entry=>-entry.delta),'Tokens spent by type');
-    chart('dailyChart',M.series(state.usage.filter(entry=>entry.delta<0),entry=>M.day(entry.createdAt),entry=>-entry.delta).map(([day,value])=>[date(day,false),value]),'Tokens spent per day');
+    chart('dailyChart',M.series(state.usage.filter(entry=>entry.delta<0),entry=>M.day(entry.createdAt),entry=>-entry.delta).reverse().map(([day,value])=>[date(day,false),value]),'Tokens spent per day');
   }
   function renderUsers() {
     const filtered = M.userGroups(state.users, $('search').value);
