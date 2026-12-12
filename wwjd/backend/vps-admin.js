@@ -1,5 +1,9 @@
 (function () {
   'use strict';
+  if (!window.firebase?.auth || !window.WWJD_FIREBASE_CONFIG) {
+    document.getElementById('status').textContent = 'Could not load sign-in. Check your connection and reload the page.';
+    return;
+  }
   if (!firebase.apps.length) firebase.initializeApp(window.WWJD_FIREBASE_CONFIG);
   const auth = firebase.auth(), base = 'https://67.211.211.236/wwjd/v2', M = window.WWJDAdminModel;
   const $ = id => document.getElementById(id);
@@ -275,7 +279,7 @@
     for(const id of ['search','usageSearch','contactSearch','timelineSearch'])$(id).value='';$('unreadOnly').checked=false;
     for(const id of ['userRows','usageRows','logRows','contactList','contactHeader','conversation','accountDetails','accountContacts','timeline','purchaseRows','stats','usersChart','typeChart','dailyChart'])$(id).replaceChildren();
     $('reply').value='';$('accountBalance').value='';$('accountMessageCount').value='';$('accountReason').value='';$('login').hidden=!!user;$('dashboard').hidden=true;$('logout').hidden=!user;$('refresh').hidden=!user;
-    if(user)try{await refresh();if(generation!==epoch)return;$('dashboard').hidden=false;await route();status('');timer=setInterval(()=>refresh().catch(e=>status(e.message,true)),15000);}catch(e){if(generation===epoch)status(e.message,true);}
+    if(user)try{status('Loading dashboard…');await refresh();if(generation!==epoch)return;$('dashboard').hidden=false;await route();status('');timer=setInterval(()=>refresh().catch(e=>status(e.message,true)),15000);}catch(e){if(generation===epoch)status(e.message,true);}
     else status('');
   });
 })();
