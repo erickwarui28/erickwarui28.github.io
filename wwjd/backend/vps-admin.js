@@ -279,7 +279,7 @@
     for(const id of ['search','usageSearch','contactSearch','timelineSearch'])$(id).value='';$('unreadOnly').checked=false;
     for(const id of ['userRows','usageRows','logRows','contactList','contactHeader','conversation','accountDetails','accountContacts','timeline','purchaseRows','stats','usersChart','typeChart','dailyChart'])$(id).replaceChildren();
     $('reply').value='';$('accountBalance').value='';$('accountMessageCount').value='';$('accountReason').value='';$('login').hidden=!!user;$('dashboard').hidden=true;$('logout').hidden=!user;$('refresh').hidden=!user;
-    if(user)try{status('Loading dashboard…');await refresh();if(generation!==epoch)return;$('dashboard').hidden=false;await route();status('');timer=setInterval(()=>refresh().catch(e=>status(e.message,true)),15000);}catch(e){if(generation===epoch)status(e.message,true);}
+    if(user)try{status('Loading dashboard...');await refresh();if(generation!==epoch)return;$('dashboard').hidden=false;await route();status('');timer=setInterval(()=>refresh().catch(e=>status(e.message,true)),15000);}catch(e){if(generation===epoch)status(e.message,true);}
     else status('');
   });
 })();
