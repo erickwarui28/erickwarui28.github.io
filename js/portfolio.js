@@ -13,7 +13,7 @@
     "wwjd/": ["Android", "wwjd/assets/logo-icon.svg", "#fbe6b9"],
     "op-cctv/": ["Android", "op-cctv/assets/icon.png", "#bcdbfa"],
     "op-flashback/": ["Android", "↶", "#c5b9ff"],
-    "op-ma/": ["Web", "Au", "#ffcb9e"],
+    "op-ma/": ["Web", "images/op-market-analysis.svg", "#ffcb9e"],
     "campus-fix/": ["Web", "CF", "#f7c9da"],
     "vibefinance/": ["Web demo", "vibefinance/icon.png", "#d0d7ff"],
   };
