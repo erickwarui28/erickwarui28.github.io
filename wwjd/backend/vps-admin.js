@@ -27,7 +27,7 @@
   function emptyTable(parent, columns, text) { const tr = node('tr'), td = node('td',text,'empty'); td.colSpan = columns; tr.appendChild(td); parent.appendChild(tr); }
   function showPage(name) { activePage = name; for (const id of pages) $(id).hidden = id !== name; document.querySelectorAll('[data-page]').forEach(el => { if (el.dataset.page === name) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current'); }); }
   async function api(path, method = 'GET', body) {
-    const current = auth.currentUser; if (!current) throw new Error('Sign in first.');
+    const current = auth.currentUser; if (!checkSession()) throw new Error('Sign in first.');
     const response = await fetch(base + path,{method,headers:{Authorization:'Bearer '+await current.getIdToken(),'Content-Type':'application/json'},...(body === undefined ? {} : {body:JSON.stringify(body)})});
     const data = await response.json(); if (!response.ok) throw new Error(data.error || 'Request failed.'); return data;
   }
@@ -185,15 +185,70 @@
     }
     if(activePage==='support'&&selectedContact&&!document.hidden) await loadMessages(true);
     if(activePage==='account'&&accountData&&!accountDirty) await loadAccount('/admin/accounts/'+encodeURIComponent(accountData.account.id));
+    if(generation!==epoch) return;
     $('lastUpdated').textContent='Updated '+new Date().toLocaleTimeString();
   }
   for(const [key,title] of Object.entries({freeTokens:'New guest tokens',messagesPerToken:'Messages per token',chatMessagesPerToken:'Chat messages per token',wisdomTokensPerRefresh:'Daily wisdom refresh cost',callTokensPerMinute:'Voice tokens per minute'})) {
     const label=node('label',title),input=node('input');input.type='number';input.id=key;input.min=['messagesPerToken','chatMessagesPerToken'].includes(key)?'1':'0';input.max='1000';input.required=true;label.appendChild(input);$('tokenSettings').appendChild(label); if(key==='chatMessagesPerToken') label.appendChild(node('small','Chats only. Kingdom uses Messages per token.'));
   }
   window.addEventListener('hashchange',()=>route().catch(e=>status(e.message,true)));
-  $('loginForm').onsubmit=async event=>{event.preventDefault();try{await auth.signInWithEmailAndPassword($('email').value.trim(),$('password').value);$('password').value='';}catch(e){status(e.message,true);}};
-  $('logout').onclick=()=>auth.signOut();
-  $('refresh').onclick=()=>refresh().then(()=>status('Dashboard refreshed.')).catch(e=>status(e.message,true));
+  const year = 365 * 24 * 60 * 60 * 1000;
+  // Only Firebase stores credentials. This timestamp tracks foreground use across tabs.
+  const activityKey = 'wwjd-admin-last-use';
+  const tabOnlyKey = 'wwjd-admin-tab-only';
+  let session = null;
+  function checkSession(active = false) {
+    if (!session || session.user !== auth.currentUser) return false;
+    const now = Date.now();
+    try {
+      const saved = Number(session.storage.getItem(activityKey));
+      if (saved <= now) session.last = Math.max(session.last, saved);
+    } catch {} // Firebase can still use tab storage when local storage is unavailable.
+    if (now - session.last >= year) {
+      $('dashboard').hidden = true;
+      try { session.storage.removeItem(activityKey); } catch {}
+      session = null;
+      auth.signOut().catch(error => status(error.message, true));
+      return false;
+    }
+    if (active) {
+      session.last = now;
+      try { session.storage.setItem(activityKey, String(now)); } catch {}
+    }
+    return true;
+  }
+  for (const event of ['pointerdown','keydown','pageshow']) {
+    window.addEventListener(event, () => checkSession(true));
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkSession(true);
+  });
+  $('loginForm').onsubmit = async event => {
+    event.preventDefault();
+    const button = event.target.querySelector('button');
+    if (button.disabled) return;
+    button.disabled = true;
+    status('Signing in...');
+    try {
+      const persistence = firebase.auth.Auth.Persistence;
+      const remember = $('rememberMe').checked;
+      await auth.setPersistence(remember ? persistence.LOCAL : persistence.SESSION);
+      if (remember) sessionStorage.removeItem(tabOnlyKey);
+      else sessionStorage.setItem(tabOnlyKey, '1');
+      await auth.signInWithEmailAndPassword($('email').value.trim(), $('password').value);
+      $('password').value = '';
+    } catch (error) { status(error.message, true); }
+    finally { button.disabled = false; }
+  };
+  $('logout').onclick = () => auth.signOut().catch(error => status(error.message, true));
+  $('refresh').onclick = async () => {
+    if ($('dashboard').hidden) return location.reload();
+    const generation = epoch;
+    try {
+      await refresh();
+      if (generation === epoch) status('Dashboard refreshed.');
+    } catch (error) { if (generation === epoch) status(error.message, true); }
+  };
   $('search').oninput=()=>{usersPage=1;renderUsers();}; $('usageSearch').oninput=()=>{usagePage=1;renderUsage();};
   $('contactSearch').oninput=renderContactList; $('unreadOnly').onchange=renderContactList;
   $('timelineSearch').oninput=()=>{timelineLimit=20;renderTimeline();}; $('timelineSort').onclick=()=>{oldestFirst=!oldestFirst;renderTimeline();}; $('loadMoreTimeline').onclick=()=>{timelineLimit+=20;renderTimeline();};
@@ -279,7 +334,35 @@
     for(const id of ['search','usageSearch','contactSearch','timelineSearch'])$(id).value='';$('unreadOnly').checked=false;
     for(const id of ['userRows','usageRows','logRows','contactList','contactHeader','conversation','accountDetails','accountContacts','timeline','purchaseRows','stats','usersChart','typeChart','dailyChart'])$(id).replaceChildren();
     $('reply').value='';$('accountBalance').value='';$('accountMessageCount').value='';$('accountReason').value='';$('login').hidden=!!user;$('dashboard').hidden=true;$('logout').hidden=!user;$('refresh').hidden=!user;
-    if(user)try{status('Loading dashboard...');await refresh();if(generation!==epoch)return;$('dashboard').hidden=false;await route();status('');timer=setInterval(()=>refresh().catch(e=>status(e.message,true)),15000);}catch(e){if(generation===epoch)status(e.message,true);}
-    else status('');
+    $('lastUpdated').textContent = '';
+    if (session) {
+      try { session.storage.removeItem(activityKey); } catch {}
+      session = null;
+    }
+    if (!user) {
+      try { sessionStorage.removeItem(tabOnlyKey); } catch {}
+      status('');
+      return;
+    }
+    status('Loading dashboard...');
+    try {
+      const { authTime } = await user.getIdTokenResult();
+      if (generation !== epoch) return;
+      const signedIn = Date.parse(authTime);
+      if (!Number.isFinite(signedIn)) throw new Error('Cannot verify sign-in time. Sign out and try again.');
+      let storage;
+      try { storage = sessionStorage.getItem(tabOnlyKey) ? sessionStorage : localStorage; } catch {}
+      session = { user, storage, last: signedIn };
+      if (!checkSession(!document.hidden)) return;
+      await refresh();
+      if (generation !== epoch) return;
+      $('dashboard').hidden = false;
+      await route();
+      if (generation !== epoch) return;
+      status('');
+      timer = setInterval(() => refresh().catch(error => {
+        if (generation === epoch) status(error.message, true);
+      }), 15000);
+    } catch (error) { if (generation === epoch) status(error.message, true); }
   });
 })();
