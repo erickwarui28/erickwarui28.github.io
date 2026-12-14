@@ -86,6 +86,58 @@
       "</div></nav>"
     );
   }
+  let stopOrbit;
+  function animateOrbit(svg) {
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    const rings = Array.from(svg.querySelectorAll("path")).map((path, i, paths) => {
+      const u = (i * 2 * Math.PI) / paths.length;
+      const x = Math.cos(u), y = 0.58 * Math.sin(u);
+      return { path, u, dx: 0.89 * x + 0.46 * y, dy: 0.89 * y - 0.46 * x };
+    });
+    let visible = false, frame = 0, elapsed = 0, last = 0;
+    function tick(now) {
+      if (last) elapsed += Math.min(now - last, 64);
+      last = now;
+      const phase = (elapsed % 16000) * Math.PI / 8000;
+      const twist = 1.15 * Math.sin(phase);
+      const lift = 0.85 * Math.sin(2 * phase);
+      // Only the ring centers change. Project their displacement through
+      // the same camera as graphic() and reuse the original SVG outlines.
+      for (const { path, u, dx, dy } of rings) {
+        const dr = 23 * (Math.sin(3 * u + twist) - Math.sin(3 * u));
+        const angle = 2 * u + 0.5;
+        const dz = 0.815 * 54 * (Math.sin(angle + lift) - Math.sin(angle));
+        const tx = dx * dr - 0.46 * dz;
+        const ty = dy * dr - 0.89 * dz;
+        path.setAttribute("transform", "translate(" + tx.toFixed(2) + " " + ty.toFixed(2) + ")");
+      }
+      frame = requestAnimationFrame(tick);
+    }
+    function sync() {
+      cancelAnimationFrame(frame);
+      last = 0;
+      if (reduced.matches) {
+        elapsed = 0;
+        rings.forEach(({ path }) => path.removeAttribute("transform"));
+      } else if (visible && !document.hidden) {
+        frame = requestAnimationFrame(tick);
+      }
+    }
+    const observer = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      sync();
+    });
+    observer.observe(svg);
+    reduced.addEventListener("change", sync);
+    document.addEventListener("visibilitychange", sync);
+    return () => {
+      observer.disconnect();
+      reduced.removeEventListener("change", sync);
+      document.removeEventListener("visibilitychange", sync);
+      cancelAnimationFrame(frame);
+    };
+  }
+
   function graphic() {
     let rings = "";
     for (let j = 0; j < 88; j++) {
@@ -152,6 +204,8 @@
   }
   window.renderPortfolio = function (theme) {
     const n = ["orbit", "editorial", "playful", "studio"].indexOf(theme);
+    stopOrbit?.();
+    stopOrbit = null;
     demoHome.append(originalDemo);
     view.hidden = true;
     view.replaceChildren();
@@ -263,5 +317,6 @@
       );
     if (n !== 3) view.querySelector(".wrap").setAttribute("role", "main");
     view.hidden = false;
+    if (n === 0) stopOrbit = animateOrbit(view.querySelector('.art svg'));
   };
 })();

@@ -14,16 +14,16 @@
     <script>
         (function () {
             try {
-                var t = localStorage.getItem("erick-ui-theme");
+                var t = localStorage.getItem("erick-ui-theme-v2");
                 var ok = {
                     orbit: 1, editorial: 1, playful: 1, studio: 1,
                     classic: 1, skeuomorphism: 1, neomorphism: 1, glassmorphism: 1,
                     claymorphism: 1, minimalism: 1, maximalism: 1, brutalism: 1,
                     "liquid-glass": 1, bento: 1, spatial: 1
                 };
-                document.documentElement.setAttribute("data-ui", ok[t] === 1 ? t : "orbit");
+                document.documentElement.setAttribute("data-ui", ok[t] === 1 ? t : "studio");
             } catch (e) {
-                document.documentElement.setAttribute("data-ui", "orbit");
+                document.documentElement.setAttribute("data-ui", "studio");
             }
         })();
     </script>
@@ -690,8 +690,8 @@
     </footer>
     <script type="module" src="js/contact-form.js"></script>
     <script type="module" src="js/op-todo-demo-modal.js"></script>
-    <script defer src="js/portfolio.js"></script>
-    <script defer src="js/ui-theme-toggle.js?v=2"></script>
+    <script defer src="js/portfolio.js?v=2"></script>
+    <script defer src="js/ui-theme-toggle.js?v=3"></script>
     <script defer src="js/visitor-analytics.js"></script>
 </body>
 </html>

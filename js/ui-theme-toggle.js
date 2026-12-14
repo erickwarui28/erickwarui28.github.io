@@ -1,11 +1,11 @@
-const STORAGE_KEY = "erick-ui-theme";
-const DEFAULT_THEME = "orbit";
+const STORAGE_KEY = "erick-ui-theme-v2";
+const DEFAULT_THEME = "studio";
 
 const THEMES = [
-  { id: "orbit", label: "Orbit (default)" },
+  { id: "orbit", label: "Orbit" },
   { id: "editorial", label: "Editorial" },
   { id: "playful", label: "Playful" },
-  { id: "studio", label: "Studio" },
+  { id: "studio", label: "Studio (default)" },
   { id: "classic", label: "Classic" },
   { id: "skeuomorphism", label: "Skeuomorphism" },
   { id: "neomorphism", label: "Neomorphism" },
@@ -45,7 +45,7 @@ function applyTheme(id, persist = true) {
 }
 
 function themeLabel(id) {
-  return THEMES.find((theme) => theme.id === id)?.label ?? "Orbit (default)";
+  return THEMES.find((theme) => theme.id === id)?.label ?? "Studio (default)";
 }
 
 function buildToggle(current) {
