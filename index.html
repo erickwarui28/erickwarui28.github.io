@@ -16,13 +16,14 @@
             try {
                 var t = localStorage.getItem("erick-ui-theme");
                 var ok = {
+                    orbit: 1, editorial: 1, playful: 1, studio: 1,
                     classic: 1, skeuomorphism: 1, neomorphism: 1, glassmorphism: 1,
                     claymorphism: 1, minimalism: 1, maximalism: 1, brutalism: 1,
                     "liquid-glass": 1, bento: 1, spatial: 1
                 };
-                document.documentElement.setAttribute("data-ui", ok[t] ? t : "classic");
+                document.documentElement.setAttribute("data-ui", ok[t] === 1 ? t : "orbit");
             } catch (e) {
-                document.documentElement.setAttribute("data-ui", "classic");
+                document.documentElement.setAttribute("data-ui", "orbit");
             }
         })();
     </script>
@@ -490,8 +491,10 @@
         }
         .demo-modal__fallback:hover { text-decoration: underline; }
     </style>
+    <link rel="stylesheet" href="css/portfolio.css">
 </head>
 <body>
+    <div id="portfolio" hidden></div>
     <svg class="lg-svg-filters" aria-hidden="true" width="0" height="0" style="position:absolute;overflow:hidden;clip:rect(0,0,0,0)">
         <defs>
             <filter id="lg-refract" x="-25%" y="-25%" width="150%" height="150%" color-interpolation-filters="sRGB">
@@ -646,8 +649,8 @@
         </div>
     </div>
 
-    <p class="section-label" id="contact">Contact</p>
-    <section class="contact-section" aria-labelledby="contact-heading">
+    <p class="section-label">Contact</p>
+    <section id="contact" class="contact-section" aria-labelledby="contact-heading">
         <div class="contact-card">
             <h2 id="contact-heading">Work with me</h2>
             <p class="lede">Tell me about the role or project. I will reply to the email you provide.</p>
@@ -687,7 +690,8 @@
     </footer>
     <script type="module" src="js/contact-form.js"></script>
     <script type="module" src="js/op-todo-demo-modal.js"></script>
-    <script defer src="js/ui-theme-toggle.js"></script>
+    <script defer src="js/portfolio.js"></script>
+    <script defer src="js/ui-theme-toggle.js?v=2"></script>
     <script defer src="js/visitor-analytics.js"></script>
 </body>
 </html>

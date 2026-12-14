@@ -1,8 +1,12 @@
 const STORAGE_KEY = "erick-ui-theme";
-const DEFAULT_THEME = "classic";
+const DEFAULT_THEME = "orbit";
 
 const THEMES = [
-  { id: "classic", label: "Current (default)" },
+  { id: "orbit", label: "Orbit (default)" },
+  { id: "editorial", label: "Editorial" },
+  { id: "playful", label: "Playful" },
+  { id: "studio", label: "Studio" },
+  { id: "classic", label: "Classic" },
   { id: "skeuomorphism", label: "Skeuomorphism" },
   { id: "neomorphism", label: "Neomorphism" },
   { id: "glassmorphism", label: "Glassmorphism" },
@@ -28,19 +32,20 @@ function getStoredTheme() {
   }
 }
 
-function applyTheme(id) {
+function applyTheme(id, persist = true) {
   const theme = isValidTheme(id) ? id : DEFAULT_THEME;
   document.documentElement.setAttribute("data-ui", theme);
   try {
-    localStorage.setItem(STORAGE_KEY, theme);
+    if (persist) localStorage.setItem(STORAGE_KEY, theme);
   } catch {
     /* ignore quota / private mode */
   }
+  window.renderPortfolio?.(theme);
   return theme;
 }
 
 function themeLabel(id) {
-  return THEMES.find((theme) => theme.id === id)?.label ?? "Current (default)";
+  return THEMES.find((theme) => theme.id === id)?.label ?? "Orbit (default)";
 }
 
 function buildToggle(current) {
@@ -73,7 +78,10 @@ function buildToggle(current) {
     option.className = "ui-theme-toggle__option";
     option.setAttribute("role", "option");
     option.setAttribute("data-theme", theme.id);
-    option.setAttribute("aria-checked", theme.id === current ? "true" : "false");
+    option.setAttribute(
+      "aria-checked",
+      theme.id === current ? "true" : "false"
+    );
     option.textContent = theme.label;
     panel.appendChild(option);
     return option;
@@ -101,12 +109,27 @@ function buildToggle(current) {
     const selected = options.find(
       (option) => option.getAttribute("aria-checked") === "true"
     );
-    selected?.focus();
+    selected?.focus({ preventScroll: true });
+    panel.scrollTop = Math.max(0, (selected?.offsetTop || 0) - 56);
   }
 
   button.addEventListener("click", () => {
     if (panel.hidden) openPanel();
     else closePanel();
+  });
+
+  panel.addEventListener("keydown", (event) => {
+    const index = options.indexOf(document.activeElement);
+    const next = {
+      ArrowDown: (index + 1) % options.length,
+      ArrowUp: (index + options.length - 1) % options.length,
+      Home: 0,
+      End: options.length - 1,
+    }[event.key];
+    if (Number.isInteger(next)) {
+      event.preventDefault();
+      options[next].focus();
+    }
   });
 
   panel.addEventListener("click", (event) => {
@@ -123,15 +146,22 @@ function buildToggle(current) {
   });
 
   document.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closePanel();
+    if (event.key === "Escape" && !panel.hidden) {
+      closePanel();
+      button.focus();
+    }
   });
 
+  root.addEventListener("focusout", (event) => {
+    if (event.relatedTarget && !root.contains(event.relatedTarget))
+      closePanel();
+  });
   syncOptions(current);
   root.append(button, panel);
   document.body.appendChild(root);
 }
 
-const initial = applyTheme(getStoredTheme());
+const initial = applyTheme(getStoredTheme(), false);
 if (document.readyState === "loading") {
   document.addEventListener("DOMContentLoaded", () => buildToggle(initial));
 } else {
